@@ -895,3 +895,21 @@ def test_typescript_adapter_preserves_nested_test_target_paths(tmp_path: Path) -
         _write_text(file_path, content)
         record = adapter.analyze(workspace, file_path, rel_path, content)
         assert record.test_targets == expected, f"{rel_path}: {record.test_targets!r} != {expected!r}"
+
+
+def test_typescript_side_effect_imports_after_whitespace_and_comments(tmp_path: Path) -> None:
+    """Side-effect imports survive indentation, blank lines, and comments."""
+    _write_text(
+        tmp_path / "src" / "main.ts",
+        (
+            'import "./first";\n'
+            "\n"
+            "// startup\n"
+            '  import "./setup";\n'
+            'const note = "import \\"./in-string\\";";\n'
+            '// import "./in-comment";\n'
+            'import "./setup";\n'
+        ),
+    )
+    semantics = analyze_source_file(tmp_path, tmp_path / "src" / "main.ts")
+    assert semantics.imports == ["src/first", "src/setup"]

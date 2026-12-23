@@ -15,7 +15,7 @@ _IMPORT_FROM_RE = re.compile(
     re.MULTILINE,
 )
 _IMPORT_SIDE_EFFECT_RE = re.compile(
-    r"^\s*import\s*['\"]([^'\"]+)['\"]",
+    r"^[ \t]*import\s*['\"]([^'\"]+)['\"]",
     re.MULTILINE,
 )
 _DYNAMIC_IMPORT_RE = re.compile(r"\bimport\s*\(\s*['\"]([^'\"]+)['\"]\s*\)")
@@ -118,9 +118,14 @@ class TypeScriptLanguageAdapter:
             _EXPORT_FROM_RE,
         ):
             for match in pattern.finditer(searchable):
-                if not self._match_starts_in_code(code_mask, match.start()):
+                # A pattern may consume leading indentation; the code check
+                # belongs on the first non-whitespace character, otherwise
+                # an indented import looks like masked (non-code) text.
+                offset = len(match.group(0)) - len(match.group(0).lstrip())
+                start = match.start() + offset
+                if not self._match_starts_in_code(code_mask, start):
                     continue
-                matches.append((match.start(), match.group(1)))
+                matches.append((start, match.group(1)))
 
         refs: list[_ImportRef] = []
         for _, raw in sorted(matches, key=lambda item: item[0]):
